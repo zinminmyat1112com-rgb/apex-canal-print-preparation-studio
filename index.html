@@ -1,108 +1,161 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="my">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-   <title>Apex Canal Print Preparation Studio</title>
+    <title>Apex Canal Print Preparation Studio</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header class="topbar">
         <div class="logo">
-            <span class="logo-icon">M</span>
+            <span class="logo-icon">A</span>
             <div>
                 <h1>APEX CANAL PRINT PREPARATION STUDIO</h1>
-                <p>PROFESSIONAL COMIC & MANGA PRINTING TOOL</p>
+                <p>မန်ဂါနှင့် ကာတွန်းစာအုပ် ပုံနှိပ်ပြင်ဆင်ရေးကိရိယာ</p>
             </div>
         </div>
-        <div class="top-actions"><span class="status">● READY</span></div>
+        <div class="top-actions">
+            <span class="status">● အသင့်ဖြစ်ပြီ</span>
+        </div>
     </header>
 
     <main class="container">
         <section class="welcome">
             <div>
-                <p class="eyebrow">PRINT WORKSPACE</p>
-                <h2>Prepare Your Manga.</h2>
-                <p class="subtitle">Organize, split and prepare your manga pages for printing.</p>
+                <p class="eyebrow">ပုံနှိပ်ပြင်ဆင်မှုနေရာ</p>
+                <h2>မန်ဂါစာမျက်နှာများကို ပြင်ဆင်ပါ။</h2>
+                <p class="subtitle">
+                    မန်ဂါစာမျက်နှာများကို စီစဉ်၊ ခွဲခြားပြီး ပုံနှိပ်ရန် ပြင်ဆင်ပါ။
+                </p>
             </div>
         </section>
 
         <section class="upload-section">
-            <div class="section-heading"><h3>Import Files</h3><span>STEP 01</span></div>
+            <div class="section-heading">
+                <h3>ဖိုင်များ ထည့်သွင်းရန်</h3>
+                <span>အဆင့် ၀၁</span>
+            </div>
+
             <label for="fileInput" class="upload-box" id="uploadBox">
                 <div class="upload-icon">↑</div>
-                <h3>Drop your files here</h3>
-                <p>or click to browse files</p>
-                <span class="file-types">PDF · ZIP · CBZ · JPG · PNG · WEBP · AVIF · BMP · TIFF</span>
+                <h3>ဖိုင်များကို ဒီနေရာသို့ ဆွဲထည့်ပါ</h3>
+                <p>သို့မဟုတ် ဖိုင်ရွေးချယ်ရန် နှိပ်ပါ</p>
+                <span class="file-types">
+                    PDF · ZIP · CBZ · JPG · PNG · WEBP · AVIF · BMP · TIFF
+                </span>
             </label>
+
             <input type="file" id="fileInput"
                 accept=".pdf,.zip,.cbz,.jpg,.jpeg,.png,.webp,.avif,.bmp,.tif,.tiff"
                 multiple hidden>
-            <div id="fileInfo" class="file-info">No files selected</div>
+
+            <div id="fileInfo" class="file-info">
+                ဖိုင်ရွေးချယ်ထားခြင်း မရှိသေးပါ
+            </div>
         </section>
 
         <section class="settings-section">
-            <div class="section-heading"><h3>Processing Settings</h3><span>STEP 02</span></div>
+            <div class="section-heading">
+                <h3>လုပ်ဆောင်မှုဆိုင်ရာ ဆက်တင်များ</h3>
+                <span>အဆင့် ၀၂</span>
+            </div>
+
             <div class="settings-grid">
                 <div class="setting-card">
-                    <label for="readingDirection">Reading Direction</label>
+                    <label for="readingDirection">စာဖတ်ရှုမည့် ဦးတည်ချက်</label>
                     <select id="readingDirection">
-                        <option value="rtl" selected>Right to Left (Manga)</option>
-                        <option value="ltr">Left to Right (Comic)</option>
+                        <option value="rtl" selected>ညာမှ ဘယ်သို့ (မန်ဂါ)</option>
+                        <option value="ltr">ဘယ်မှ ညာသို့ (ကာတွန်း)</option>
                     </select>
                 </div>
+
                 <div class="setting-card">
-                    <label for="dualDetection">Dual Page Detection</label>
+                    <label for="dualDetection">မျက်နှာနှစ်ဖက်ပါ စာမျက်နှာ ရှာဖွေခြင်း</label>
                     <select id="dualDetection">
-                        <option value="auto" selected>Automatic Detection</option>
-                        <option value="off">Disabled</option>
+                        <option value="auto" selected>အလိုအလျောက် ရှာဖွေခြင်း</option>
+                        <option value="off">ပိတ်ထားမည်</option>
                     </select>
                 </div>
+
                 <div class="setting-card">
-                    <label for="imageQuality">Image Quality</label>
+                    <label for="imageQuality">ပုံအရည်အသွေး</label>
                     <select id="imageQuality">
-                        <option value="original" selected>Original Quality</option>
-                        <option value="high">High Quality</option>
+                        <option value="original" selected>မူရင်းအရည်အသွေး</option>
+                        <option value="high">အရည်အသွေးမြင့်</option>
                     </select>
                 </div>
+
                 <div class="setting-card">
-                    <label for="exportFormat">Export Format</label>
+                    <label for="exportFormat">ထုတ်ယူမည့် ဖိုင်အမျိုးအစား</label>
                     <select id="exportFormat">
-                        <option value="zip" selected>ZIP Images</option>
-                        <option value="pdf">PDF</option>
-                        <option value="cbz">CBZ</option>
+                        <option value="zip" selected>ZIP ပုံဖိုင်များ</option>
+                        <option value="pdf">PDF စာရွက်စာတမ်း</option>
+                        <option value="cbz">CBZ ကာတွန်းဖိုင်</option>
                     </select>
                 </div>
             </div>
-            <p class="settings-note">Automatic spread detection uses image dimensions (wide-image ratio), not AI content recognition.</p>
+
+            <p class="settings-note">
+                အလိုအလျောက် စာမျက်နှာခွဲခြားခြင်းသည် ပုံ၏ အလျားနှင့် အနံအချိုးကို
+                အခြေခံထားခြင်းဖြစ်ပြီး AI ဖြင့် ပုံအကြောင်းအရာကို ခွဲခြားခြင်း မဟုတ်ပါ။
+            </p>
         </section>
 
         <section class="preview-section">
-            <div class="section-heading"><h3>Page Preview</h3><span id="totalCount">0 PAGES</span></div>
+            <div class="section-heading">
+                <h3>စာမျက်နှာ အစမ်းကြည့်ရှုခြင်း</h3>
+                <span id="totalCount">စာမျက်နှာ ၀ မျက်နှာ</span>
+            </div>
+
             <div class="split-control" id="splitControl" hidden>
                 <div class="split-heading">
-                    <label for="splitSlider">Dual Page Split Position</label>
+                    <label for="splitSlider">မျက်နှာနှစ်ဖက်ပါ ပုံကို ခွဲမည့်နေရာ</label>
                     <span id="splitValue">50%</span>
                 </div>
-                <input type="range" id="splitSlider" min="40" max="60" step="0.5" value="50">
-                <p>Adjust the cutting position for detected double-page spreads.</p>
+
+                <input type="range" id="splitSlider"
+                    min="40" max="60" step="0.5" value="50">
+
+                <p>
+                    တွေ့ရှိထားသော မျက်နှာနှစ်ဖက်ပါ ပုံများကို
+                    ခွဲမည့်နေရာကို ချိန်ညှိနိုင်သည်။
+                </p>
             </div>
+
             <div class="preview-toolbar">
-                <span id="blankCount">Blank pages: 0</span>
-                <button id="processBtn" type="button">Process Files</button>
+                <span id="blankCount">အလွတ်စာမျက်နှာများ - ၀</span>
+                <button id="processBtn" type="button">
+                    ဖိုင်များကို စတင်ပြင်ဆင်ရန်
+                </button>
             </div>
+
             <div id="pageGrid" class="page-grid">
-                <div class="empty-state"><div class="empty-icon">▤</div><p>Your manga pages will appear here.</p></div>
+                <div class="empty-state">
+                    <div class="empty-icon">▤</div>
+                    <p>မန်ဂါစာမျက်နှာများ ဤနေရာတွင် ပေါ်လာပါမည်။</p>
+                </div>
             </div>
         </section>
 
         <section class="export-section">
-            <div class="section-heading"><h3>Export Project</h3><span>STEP 03</span></div>
-            <button id="exportBtn" type="button" disabled>↓ Download Prepared Files</button>
+            <div class="section-heading">
+                <h3>ပြင်ဆင်ပြီးသော ဖိုင်များ ထုတ်ယူရန်</h3>
+                <span>အဆင့် ၀၃</span>
+            </div>
+
+            <button id="exportBtn" type="button" disabled>
+                ↓ ပြင်ဆင်ပြီးသော ဖိုင်များကို ဒေါင်းလုဒ်လုပ်ရန်
+            </button>
         </section>
     </main>
 
-    <footer>MANGA PRINT STUDIO <span>•</span> VERSION 1.1</footer>
+    <footer>
+        APEX CANAL PRINT PREPARATION STUDIO
+        <span>•</span>
+        ဗားရှင်း ၁.၁
+    </footer>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
