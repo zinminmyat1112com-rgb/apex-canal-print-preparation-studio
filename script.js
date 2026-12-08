@@ -22,6 +22,10 @@ const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|avif|bmp|tif|tiff)$/i;
 const PDF_EXT = /\.pdf$/i;
 const ARCHIVE_EXT = /\.(zip|cbz)$/i;
 
+/* =====================================
+   BASIC HELPERS
+===================================== */
+
 function naturalSort(a, b) {
     return a.localeCompare(b, undefined, {
         numeric: true,
@@ -30,17 +34,21 @@ function naturalSort(a, b) {
 }
 
 function isImageFile(file) {
-    return (file.type && file.type.startsWith("image/")) ||
-        IMAGE_EXTENSIONS.test(file.name);
+    return (
+        (file.type && file.type.startsWith("image/")) ||
+        IMAGE_EXTENSIONS.test(file.name)
+    );
 }
 
 function readAsDataURL(blob) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
+
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(
-            reader.error || new Error("ဖိုင်ကို ဖတ်၍မရပါ။")
-        );
+        reader.onerror = () => {
+            reject(reader.error || new Error("Could not read file"));
+        };
+
         reader.readAsDataURL(blob);
     });
 }
@@ -48,34 +56,44 @@ function readAsDataURL(blob) {
 function loadImage(src) {
     return new Promise((resolve, reject) => {
         const img = new Image();
+
         img.onload = () => resolve(img);
-        img.onerror = () => reject(
-            new Error("ဤပုံအမျိုးအစားကို Browser က မပံ့ပိုးပါ။")
-        );
+        img.onerror = () => {
+            reject(new Error(
+                "This image format is not supported by this browser."
+            ));
+        };
+
         img.src = src;
     });
 }
 
 function canvasToBlob(canvas, type = "image/png") {
     return new Promise((resolve, reject) => {
-        canvas.toBlob(
-            blob => blob
-                ? resolve(blob)
-                : reject(new Error("ပုံပြောင်းလဲရာတွင် အမှားဖြစ်နေသည်။")),
-            type
-        );
+        canvas.toBlob(blob => {
+            if (blob) {
+                resolve(blob);
+            } else {
+                reject(new Error("Image conversion failed"));
+            }
+        }, type);
     });
 }
 
 function cropPage(img, sx, sy, sw, sh) {
     const canvas = document.createElement("canvas");
-    canvas.width = sw;
-    canvas.height = sh;
+
+    canvas.width = Math.max(1, Math.round(sw));
+    canvas.height = Math.max(1, Math.round(sh));
 
     const ctx = canvas.getContext("2d");
     ctx.imageSmoothingEnabled = false;
 
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    ctx.drawImage(
+        img,
+        sx, sy, sw, sh,
+        0, 0, canvas.width, canvas.height
+    );
 
     return canvas;
 }
@@ -87,7 +105,7 @@ async function makePageFromCanvas(canvas, details = {}) {
         type: "image",
         sourceType: details.sourceType || "single",
         side: details.side || null,
-        name: details.name || "စာမျက်နှာ",
+        name: details.name || "Page",
         blob,
         dataUrl: await readAsDataURL(blob),
         width: canvas.width,
@@ -106,6 +124,7 @@ function createBlankCanvas(width, height) {
     canvas.height = Math.max(1, Math.round(height));
 
     const ctx = canvas.getContext("2d");
+
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -123,7 +142,7 @@ async function createBlankPage(width, height) {
     return {
         type: "blank",
         sourceType: "blank",
-        name: "စာမျက်နှာအလွတ်",
+        name: "Blank Page",
         blob,
         dataUrl: await readAsDataURL(blob),
         width: canvas.width,
@@ -131,16 +150,24 @@ async function createBlankPage(width, height) {
     };
 }
 
+/* =====================================
+   FILE INFORMATION
+===================================== */
+
 function updateFileInfo() {
     fileInfo.textContent = selectedFiles.length
-        ? `${selectedFiles.length} ဖိုင် ရွေးချယ်ထားသည်: ${selectedFiles.map(f => f.name).join(", ")}`
-        : "ဖိုင်ရွေးချယ်ထားခြင်း မရှိသေးပါ";
+        ? `${selectedFiles.length} file(s) selected: ${selectedFiles.map(f => f.name).join(", ")}`
+        : "No files selected";
 }
 
 fileInput.addEventListener("change", () => {
     selectedFiles = Array.from(fileInput.files || []);
     updateFileInfo();
 });
+
+/* =====================================
+   DRAG AND DROP
+===================================== */
 
 ["dragenter", "dragover"].forEach(eventName => {
     uploadBox.addEventListener(eventName, event => {
@@ -165,12 +192,20 @@ uploadBox.addEventListener("drop", event => {
     }
 });
 
+/* =====================================
+   SPLIT SLIDER
+===================================== */
+
 splitSlider.addEventListener("input", async () => {
     splitPosition = Number(splitSlider.value);
     splitValue.textContent = `${splitPosition}%`;
 
     await rebuildExistingSplits();
 });
+
+/* =====================================
+   IMAGE PROCESSING
+===================================== */
 
 async function addImageFile(file) {
     const dataUrl = await readAsDataURL(file);
@@ -183,18 +218,51 @@ async function addImageFile(file) {
     });
 }
 
+/* =====================================
+   DUAL PAGE DETECTION
+===================================== */
+
+function shouldSplitImage(width, height) {
+    const detectionMode =
+        document.getElementById("dualDetection").value;
+
+    const direction =
+        document.getElementById("readingDirection").value;
+
+    // Detection OFF: never split.
+    if (detectionMode !== "auto") {
+        return false;
+    }
+
+    const ratio = width / height;
+
+    /*
+       MANGA:
+       Keep the original detection rule.
+       Only split images with ratio >= 1.35.
+
+       COMIC:
+       Split landscape images.
+       Even images with ratio 1.20 or 1.30
+       will be split.
+    */
+
+    if (direction === "ltr") {
+        return width > height;
+    }
+
+    return ratio >= 1.35;
+}
+
 async function appendDecodedImage(img, meta) {
     const width = img.naturalWidth || img.width;
     const height = img.naturalHeight || img.height;
 
-    const detectionMode = document.getElementById("dualDetection").value;
-
-    const isSpread =
-        detectionMode === "auto" && width / height >= 1.35;
+    const isSpread = shouldSplitImage(width, height);
 
     if (isSpread) {
 
-        // စာမျက်နှာနှစ်ဖက်ပါပုံ မတိုင်မီ စာမျက်နှာအရေအတွက် စုံဂဏန်းဖြစ်စေရန်
+        // Keep the existing blank-page imposition rule.
         if (processedPages.length % 2 === 1) {
             const blank = await createBlankPage(
                 Math.floor(width / 2),
@@ -214,7 +282,7 @@ async function appendDecodedImage(img, meta) {
         let blob = meta.originalBlob;
         let dataUrl = meta.originalDataUrl;
 
-        // တစ်မျက်နှာတည်းရှိသော ပုံများ၏ မူရင်းဖိုင်ကို ထိန်းသိမ်းထားရန်
+        // Preserve original file bytes whenever possible.
         if (!blob) {
             const canvas = document.createElement("canvas");
 
@@ -230,7 +298,7 @@ async function appendDecodedImage(img, meta) {
         processedPages.push({
             type: "image",
             sourceType: "single",
-            name: meta.name || "စာမျက်နှာ",
+            name: meta.name || "Page",
             blob,
             dataUrl,
             width,
@@ -242,6 +310,10 @@ async function appendDecodedImage(img, meta) {
     }
 }
 
+/* =====================================
+   SPLIT SPREAD
+===================================== */
+
 async function appendSpread(img, meta, position) {
     const width = img.naturalWidth || img.width;
     const height = img.naturalHeight || img.height;
@@ -251,7 +323,10 @@ async function appendSpread(img, meta, position) {
         Math.floor(width * position / 100)
     );
 
-    const rightWidth = Math.max(1, width - leftWidth);
+    const rightWidth = Math.max(
+        1,
+        width - leftWidth
+    );
 
     const rightCanvas = cropPage(
         img,
@@ -269,7 +344,8 @@ async function appendSpread(img, meta, position) {
         height
     );
 
-    const direction = document.getElementById("readingDirection").value;
+    const direction =
+        document.getElementById("readingDirection").value;
 
     const right = await makePageFromCanvas(rightCanvas, {
         sourceType: "spread",
@@ -291,6 +367,14 @@ async function appendSpread(img, meta, position) {
         sourceHeight: height
     });
 
+    /*
+       MANGA RTL:
+       Right page first, then Left page.
+
+       COMIC LTR:
+       Left page first, then Right page.
+    */
+
     if (direction === "rtl") {
         processedPages.push(right, left);
     } else {
@@ -298,10 +382,14 @@ async function appendSpread(img, meta, position) {
     }
 }
 
+/* =====================================
+   PDF PROCESSING
+===================================== */
+
 async function processPdf(file) {
     if (!window.pdfjsLib) {
         throw new Error(
-            "PDF ဖတ်ရှုသည့် Library မတင်နိုင်ပါ။ Internet Connection ကို စစ်ဆေးပါ။"
+            "PDF.js did not load. Check your internet connection."
         );
     }
 
@@ -331,7 +419,11 @@ async function processPdf(file) {
             viewport
         }).promise;
 
-        const blob = await canvasToBlob(canvas, "image/png");
+        const blob = await canvasToBlob(
+            canvas,
+            "image/png"
+        );
+
         const dataUrl = await readAsDataURL(blob);
         const img = await loadImage(dataUrl);
 
@@ -343,17 +435,23 @@ async function processPdf(file) {
     }
 }
 
+/* =====================================
+   ZIP / CBZ PROCESSING
+===================================== */
+
 async function processArchive(file) {
     if (typeof JSZip === "undefined") {
         throw new Error(
-            "ZIP ဖိုင်ဖတ်ရှုသည့် Library မတင်နိုင်ပါ။ Internet Connection ကို စစ်ဆေးပါ။"
+            "JSZip did not load. Check your internet connection."
         );
     }
 
     const zip = await JSZip.loadAsync(file);
 
     const entries = Object.values(zip.files)
-        .filter(entry => !entry.dir && IMAGE_EXTENSIONS.test(entry.name))
+        .filter(entry =>
+            !entry.dir && IMAGE_EXTENSIONS.test(entry.name)
+        )
         .sort((a, b) => naturalSort(a.name, b.name));
 
     for (const entry of entries) {
@@ -369,23 +467,29 @@ async function processArchive(file) {
     }
 }
 
+/* =====================================
+   PROCESS BUTTON
+===================================== */
+
 processBtn.addEventListener("click", async () => {
     if (!selectedFiles.length) {
-        alert("ကျေးဇူးပြု၍ ဖိုင်များကို အရင်ရွေးချယ်ပါ။");
+        alert("Please select files first.");
         return;
     }
 
     processBtn.disabled = true;
-    processBtn.textContent = "လုပ်ဆောင်နေသည်...";
+    processBtn.textContent = "Processing...";
 
     exportBtn.disabled = true;
 
     processedPages = [];
     blankCounter = 0;
+
     splitControl.hidden = true;
 
     try {
         for (const file of selectedFiles) {
+
             if (isImageFile(file)) {
                 await addImageFile(file);
 
@@ -397,12 +501,15 @@ processBtn.addEventListener("click", async () => {
 
             } else if (
                 ARCHIVE_EXT.test(file.name) ||
-                file.type.includes("zip")
+                (file.type && file.type.includes("zip"))
             ) {
                 await processArchive(file);
 
             } else {
-                console.warn("မပံ့ပိုးသော ဖိုင်ကို ကျော်သွားသည်:", file.name);
+                console.warn(
+                    "Skipped unsupported file:",
+                    file.name
+                );
             }
         }
 
@@ -410,19 +517,24 @@ processBtn.addEventListener("click", async () => {
 
         if (!processedPages.length) {
             alert(
-                "အသုံးပြုနိုင်သော စာမျက်နှာ မတွေ့ပါ။ ဖိုင်အမျိုးအစားနှင့် Browser ပံ့ပိုးမှုကို စစ်ဆေးပါ။"
+                "No supported pages found. Check the file types and browser image support."
             );
         }
 
     } catch (error) {
         console.error(error);
-        alert(`လုပ်ဆောင်မှု မအောင်မြင်ပါ: ${error.message}`);
+
+        alert(`Processing failed: ${error.message}`);
 
     } finally {
         processBtn.disabled = false;
-        processBtn.textContent = "ဖိုင်များကို ပြင်ဆင်ရန်";
+        processBtn.textContent = "Process Files";
     }
 });
+
+/* =====================================
+   REBUILD EXISTING SPLITS
+===================================== */
 
 async function rebuildExistingSplits() {
     const spreadGroups = [];
@@ -430,7 +542,10 @@ async function rebuildExistingSplits() {
     for (let i = 0; i < processedPages.length; i++) {
         const page = processedPages[i];
 
-        if (page.sourceType === "spread" && page.sourceImage) {
+        if (
+            page.sourceType === "spread" &&
+            page.sourceImage
+        ) {
             let group = spreadGroups.find(
                 g => g.image === page.sourceImage
             );
@@ -452,11 +567,15 @@ async function rebuildExistingSplits() {
         const width = group.image.naturalWidth;
         const height = group.image.naturalHeight;
 
-        const leftWidth = Math.floor(
-            width * splitPosition / 100
+        const leftWidth = Math.max(
+            1,
+            Math.floor(width * splitPosition / 100)
         );
 
-        const rightWidth = width - leftWidth;
+        const rightWidth = Math.max(
+            1,
+            width - leftWidth
+        );
 
         const rightCanvas = cropPage(
             group.image,
@@ -481,7 +600,10 @@ async function rebuildExistingSplits() {
                 ? rightCanvas
                 : leftCanvas;
 
-            const blob = await canvasToBlob(canvas, "image/png");
+            const blob = await canvasToBlob(
+                canvas,
+                "image/png"
+            );
 
             page.blob = blob;
             page.dataUrl = await readAsDataURL(blob);
@@ -493,20 +615,30 @@ async function rebuildExistingSplits() {
     renderPreview();
 }
 
+/* =====================================
+   RENDER PREVIEW
+===================================== */
 function renderPreview() {
+    const direction =
+        document.getElementById("readingDirection").value;
+
+    pageGrid.style.direction =
+        direction === "ltr" ? "ltr" : "rtl";
+
     pageGrid.innerHTML = "";
 
     if (!processedPages.length) {
         pageGrid.innerHTML = `
             <div class="empty-state">
                 <div class="empty-icon">▤</div>
-                <p>မန်ဂါစာမျက်နှာများ ဤနေရာတွင် ပေါ်လာပါမည်။</p>
+                <p>Your pages will appear here.</p>
             </div>
         `;
     }
 
     processedPages.forEach((page, index) => {
         const card = document.createElement("div");
+
         card.className = "page-card";
 
         const info = document.createElement("div");
@@ -515,19 +647,22 @@ function renderPreview() {
         const title = document.createElement("strong");
 
         title.textContent =
-            `စာမျက်နှာ ${String(index + 1).padStart(3, "0")}`;
+            `Page ${String(index + 1).padStart(3, "0")}`;
 
         info.appendChild(title);
 
-        if (page.type === "blank" || page.sourceType === "spread") {
+        if (
+            page.type === "blank" ||
+            page.sourceType === "spread"
+        ) {
             const badge = document.createElement("span");
+
             badge.className = "page-badge";
 
-            badge.textContent = page.type === "blank"
-                ? (page.autoInserted
-                    ? "အလိုအလျောက် အလွတ်"
-                    : "စာမျက်နှာအလွတ်")
-                : `ခွဲထားသော ${page.side === "right" ? "ညာဘက်" : "ဘယ်ဘက်"}`;
+            badge.textContent =
+                page.type === "blank"
+                    ? (page.autoInserted ? "AUTO BLANK" : "BLANK")
+                    : `SPLIT ${page.side.toUpperCase()}`;
 
             info.appendChild(badge);
         }
@@ -538,7 +673,7 @@ function renderPreview() {
         const image = document.createElement("img");
 
         image.src = page.dataUrl;
-        image.alt = `စာမျက်နှာ ${index + 1}`;
+        image.alt = `Page ${index + 1}`;
         image.className = "page-image";
 
         wrapper.appendChild(image);
@@ -549,7 +684,7 @@ function renderPreview() {
         const insertButton = document.createElement("button");
 
         insertButton.type = "button";
-        insertButton.textContent = "+ အလွတ်ထည့်ရန်";
+        insertButton.textContent = "+ Blank";
 
         insertButton.addEventListener("click", () => {
             insertBlankAt(index);
@@ -559,7 +694,7 @@ function renderPreview() {
 
         deleteButton.type = "button";
         deleteButton.className = "del-btn";
-        deleteButton.textContent = "ဖျက်ရန်";
+        deleteButton.textContent = "Delete";
 
         deleteButton.addEventListener("click", () => {
             deletePage(index);
@@ -568,23 +703,32 @@ function renderPreview() {
         actions.append(insertButton, deleteButton);
 
         card.append(info, wrapper, actions);
+
         pageGrid.appendChild(card);
     });
 
-    totalCount.textContent = `စာမျက်နှာ ${processedPages.length} မျက်နှာ`;
+    totalCount.textContent =
+        `${processedPages.length} PAGES`;
 
     blankCounter = processedPages.filter(
         page => page.type === "blank"
     ).length;
 
-    blankCount.textContent = `အလွတ်စာမျက်နှာများ: ${blankCounter}`;
+    blankCount.textContent =
+        `Blank pages: ${blankCounter}`;
 
-    exportBtn.disabled = processedPages.length === 0;
+    exportBtn.disabled =
+        processedPages.length === 0;
 
-    splitControl.hidden = !processedPages.some(
-        page => page.sourceType === "spread"
-    );
+    splitControl.hidden =
+        !processedPages.some(
+            page => page.sourceType === "spread"
+        );
 }
+
+/* =====================================
+   INSERT BLANK PAGE
+===================================== */
 
 async function insertBlankAt(index) {
     const refPage = processedPages[index] || {
@@ -602,34 +746,27 @@ async function insertBlankAt(index) {
     renderPreview();
 }
 
+/* =====================================
+   DELETE PAGE
+===================================== */
 
 function deletePage(index) {
-    const page = processedPages[index];
-
-    if (!page) return;
-
-    if (page.sourceType === "spread" && page.sourceImage) {
-        const sourceImage = page.sourceImage;
-
-        processedPages = processedPages.filter(item => {
-            return !(
-                item.sourceType === "spread" &&
-                item.sourceImage === sourceImage
-            );
-        });
-    } else {
-        processedPages.splice(index, 1);
-    }
+    processedPages.splice(index, 1);
 
     renderPreview();
 }
 
+/* =====================================
+   ZIP / CBZ EXPORT
+===================================== */
+
 async function exportZipOrCbz(format) {
     if (typeof JSZip === "undefined") {
-        throw new Error("JSZip Library ကို အသုံးပြု၍မရပါ။");
+        throw new Error("JSZip library is unavailable.");
     }
 
     const zip = new JSZip();
+
     const folder = zip.folder("manga_print_pages");
 
     for (let i = 0; i < processedPages.length; i++) {
@@ -647,7 +784,8 @@ async function exportZipOrCbz(format) {
             "image/tiff": "tiff"
         };
 
-        const extension = extensionByMime[blob.type] || "png";
+        const extension =
+            extensionByMime[blob.type] || "png";
 
         folder.file(
             `${String(i + 1).padStart(4, "0")}.${extension}`,
@@ -665,10 +803,14 @@ async function exportZipOrCbz(format) {
     );
 }
 
+/* =====================================
+   PDF EXPORT
+===================================== */
+
 async function exportPdf() {
     if (!window.jspdf || !window.jspdf.jsPDF) {
         throw new Error(
-            "PDF ထုတ်ယူသည့် Library မတင်နိုင်ပါ။ Internet Connection ကို စစ်ဆေးပါ။"
+            "PDF export library did not load. Check your internet connection."
         );
     }
 
@@ -686,8 +828,11 @@ async function exportPdf() {
                 ? "landscape"
                 : "portrait";
 
-        const widthPt = img.naturalWidth * 72 / 300;
-        const heightPt = img.naturalHeight * 72 / 300;
+        const widthPt =
+            img.naturalWidth * 72 / 300;
+
+        const heightPt =
+            img.naturalHeight * 72 / 300;
 
         if (!doc) {
             doc = new jsPDF({
@@ -696,6 +841,7 @@ async function exportPdf() {
                 format: [widthPt, heightPt],
                 compress: true
             });
+
         } else {
             doc.addPage(
                 [widthPt, heightPt],
@@ -718,6 +864,10 @@ async function exportPdf() {
     doc.save("manga_print_pages.pdf");
 }
 
+/* =====================================
+   DOWNLOAD HELPER
+===================================== */
+
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
 
@@ -731,8 +881,14 @@ function downloadBlob(blob, filename) {
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => {
+        URL.revokeObjectURL(url);
+    }, 1500);
 }
+
+/* =====================================
+   EXPORT BUTTON
+===================================== */
 
 exportBtn.addEventListener("click", async () => {
     if (!processedPages.length) return;
@@ -741,10 +897,11 @@ exportBtn.addEventListener("click", async () => {
 
     const originalText = exportBtn.textContent;
 
-    exportBtn.textContent = "ဖိုင်ထုတ်ရန် ပြင်ဆင်နေသည်...";
+    exportBtn.textContent = "Preparing export...";
 
     try {
-        const format = document.getElementById("exportFormat").value;
+        const format =
+            document.getElementById("exportFormat").value;
 
         if (format === "pdf") {
             await exportPdf();
@@ -754,13 +911,20 @@ exportBtn.addEventListener("click", async () => {
 
     } catch (error) {
         console.error(error);
-        alert(`ဖိုင်ထုတ်ယူမှု မအောင်မြင်ပါ: ${error.message}`);
+
+        alert(`Export failed: ${error.message}`);
 
     } finally {
-        exportBtn.disabled = processedPages.length === 0;
+        exportBtn.disabled =
+            processedPages.length === 0;
+
         exportBtn.textContent = originalText;
     }
 });
+
+/* =====================================
+   INITIALIZE
+===================================== */
 
 splitValue.textContent = `${splitPosition}%`;
 
