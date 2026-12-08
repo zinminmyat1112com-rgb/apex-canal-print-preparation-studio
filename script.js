@@ -602,8 +602,25 @@ async function insertBlankAt(index) {
     renderPreview();
 }
 
+
 function deletePage(index) {
-    processedPages.splice(index, 1);
+    const page = processedPages[index];
+
+    if (!page) return;
+
+    if (page.sourceType === "spread" && page.sourceImage) {
+        const sourceImage = page.sourceImage;
+
+        processedPages = processedPages.filter(item => {
+            return !(
+                item.sourceType === "spread" &&
+                item.sourceImage === sourceImage
+            );
+        });
+    } else {
+        processedPages.splice(index, 1);
+    }
+
     renderPreview();
 }
 
