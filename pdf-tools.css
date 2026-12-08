@@ -1,0 +1,354 @@
+
+/* =====================================
+   APEX CANAL - PDF TOOLS DESIGN
+   Premium Dark & Gold Theme
+===================================== */
+
+.pdf-tools-nav {
+    margin: 25px 0;
+}
+
+.pdf-tools-nav button {
+    width: 100%;
+    padding: 16px 20px;
+    border: 1px solid rgba(212, 175, 55, .35);
+    border-radius: 12px;
+    background: linear-gradient(135deg, #24211a, #111);
+    color: #e6c66a;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .25s ease;
+}
+
+.pdf-tools-nav button:hover {
+    border-color: #d6b45b;
+    box-shadow: 0 0 18px rgba(214, 180, 91, .2);
+    transform: translateY(-2px);
+}
+
+.pdf-tools-panel {
+    margin: 25px 0;
+    padding: 25px;
+    background: #151515;
+    border: 1px solid rgba(214, 180, 91, .25);
+    border-radius: 18px;
+    color: #eee;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, .3);
+}
+
+.pdf-tools-panel[hidden],
+.pdf-options[hidden],
+.pdf-tools-panel [hidden] {
+    display: none !important;
+}
+
+.pdf-tools-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.pdf-eyebrow {
+    color: #c8a64b;
+    font-size: 11px;
+    letter-spacing: 3px;
+    font-weight: 800;
+}
+
+.pdf-tools-heading h2 {
+    margin: 8px 0;
+    color: #e8ca79;
+    font-size: 25px;
+}
+
+.pdf-tools-heading p {
+    color: #999;
+    font-size: 13px;
+}
+
+.pdf-close-btn {
+    width: 38px;
+    height: 38px;
+    border: 1px solid #444;
+    border-radius: 9px;
+    background: #222;
+    color: white;
+    cursor: pointer;
+}
+
+.pdf-mode-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.pdf-mode {
+    flex: 1;
+    padding: 13px 8px;
+    border: 1px solid #393939;
+    border-radius: 10px;
+    background: #202020;
+    color: #bbb;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.pdf-mode.active {
+    background: linear-gradient(135deg, #b28b32, #e2c16d);
+    color: #17130a;
+    border-color: #e2c16d;
+}
+
+.pdf-upload-area {
+    padding: 35px 15px;
+    border: 2px dashed #66552e;
+    border-radius: 14px;
+    text-align: center;
+    background: rgba(214, 180, 91, .035);
+    transition: .2s;
+}
+
+.pdf-upload-area.drag-active {
+    background: rgba(214, 180, 91, .12);
+    border-color: #e2c16d;
+}
+
+.pdf-upload-icon {
+    font-size: 38px;
+    margin-bottom: 12px;
+}
+
+.pdf-upload-area h3 {
+    margin: 8px 0;
+    color: #e5c66e;
+}
+
+.pdf-upload-area p {
+    color: #999;
+    font-size: 13px;
+}
+
+.pdf-select-btn {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 11px 22px;
+    border-radius: 8px;
+    background: #c5a34e;
+    color: #17130a;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.pdf-file-section {
+    margin-top: 25px;
+}
+
+.pdf-file-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.pdf-file-heading strong {
+    color: #e5c66e;
+}
+
+.pdf-file-heading span {
+    color: #999;
+    font-size: 12px;
+}
+
+.pdf-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.pdf-empty {
+    padding: 20px;
+    border-radius: 10px;
+    background: #202020;
+    color: #888;
+    text-align: center;
+    font-size: 13px;
+}
+
+.pdf-file-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #353535;
+    border-radius: 10px;
+    background: #202020;
+    min-width: 0;
+}
+
+.pdf-file-number {
+    color: #c9a84e;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.pdf-file-icon {
+    font-size: 22px;
+}
+
+.pdf-file-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.pdf-file-details strong {
+    display: block;
+    color: #eee;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.pdf-file-details small {
+    color: #888;
+    font-size: 11px;
+}
+
+.pdf-file-item button {
+    width: 30px;
+    height: 30px;
+    border: 1px solid #444;
+    border-radius: 7px;
+    background: #292929;
+    color: #ddd;
+    cursor: pointer;
+}
+
+.pdf-file-item button:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.pdf-file-item .pdf-remove-btn {
+    color: #ff7777;
+}
+
+.pdf-options {
+    margin-top: 25px;
+    padding: 20px;
+    border: 1px solid #38322a;
+    border-radius: 12px;
+    background: #1d1b18;
+}
+
+.pdf-options label {
+    display: block;
+    margin: 13px 0 8px;
+    color: #dfc477;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.pdf-options input,
+.pdf-options select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #444;
+    border-radius: 8px;
+    outline: none;
+    background: #111;
+    color: #eee;
+    font-size: 14px;
+}
+
+.pdf-options input:focus,
+.pdf-options select:focus {
+    border-color: #c5a34e;
+}
+
+.pdf-hint {
+    margin-top: 8px;
+    color: #999;
+    font-size: 11px;
+}
+
+.pdf-action-btn {
+    width: 100%;
+    margin-top: 20px;
+    padding: 15px;
+    border: none;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #b18a34, #e5c66e);
+    color: #17130a;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.pdf-action-btn:hover {
+    filter: brightness(1.12);
+    transform: translateY(-2px);
+}
+
+.pdf-action-btn:disabled {
+    opacity: .5;
+    cursor: wait;
+    transform: none;
+}
+
+.pdf-status {
+    margin-top: 18px;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.pdf-status:empty {
+    display: none;
+}
+
+.pdf-status.info {
+    background: #252525;
+    color: #ddd;
+}
+
+.pdf-status.success {
+    background: rgba(35, 150, 85, .12);
+    color: #72d69c;
+}
+
+.pdf-status.error {
+    background: rgba(220, 65, 65, .12);
+    color: #ff8585;
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 600px) {
+    .pdf-tools-panel {
+        padding: 16px;
+        margin: 15px 0;
+    }
+
+    .pdf-tools-heading h2 {
+        font-size: 21px;
+    }
+
+    .pdf-file-item {
+        gap: 6px;
+        padding: 9px;
+    }
+
+    .pdf-file-item button {
+        width: 27px;
+        height: 27px;
+    }
+
+    .pdf-mode {
+        font-size: 12px;
+    }
+}
