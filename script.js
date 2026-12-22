@@ -186,8 +186,9 @@ function shouldSplitImage(img) {
     const height = img.naturalHeight || img.height;
     const detectionMode = document.getElementById("dualDetection").value;
 
-    // Keep the current Auto detection rule.
-    return detectionMode === "auto" && width / height >= 1.35;
+    // In Auto mode, treat every landscape image as a dual-page spread.
+    // Portrait and square images remain single pages.
+    return detectionMode === "auto" && width > height;
 }
 
 async function appendDecodedImage(img, meta) {
