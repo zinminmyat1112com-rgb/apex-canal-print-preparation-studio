@@ -184,11 +184,12 @@ async function addImageFile(file) {
 function shouldSplitImage(img) {
     const width = img.naturalWidth || img.width;
     const height = img.naturalHeight || img.height;
-    const detectionMode = document.getElementById("dualDetection").value;
 
-    // In Auto mode, treat every landscape image as a dual-page spread.
+    // Split every landscape image into two pages.
     // Portrait and square images remain single pages.
-    return detectionMode === "auto" && width > height;
+    // This intentionally does not depend on the dropdown value,
+    // so an unexpected option value cannot disable automatic splitting.
+    return width > height;
 }
 
 async function appendDecodedImage(img, meta) {
