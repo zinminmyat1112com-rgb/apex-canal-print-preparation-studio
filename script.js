@@ -1,4 +1,3 @@
-
 "use strict";
 
 const splitControl = document.getElementById("splitControl");
@@ -18,13 +17,13 @@ let processedPages = [];
 let splitPosition = 50;
 let blankCounter = 0;
 
+// Counts only the single pages since the most recent dual-page spread.
+// A spread itself always contributes two pages and resets this counter.
+let pagesSinceLastSpread = 0;
+
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|avif|bmp|tif|tiff)$/i;
 const PDF_EXT = /\.pdf$/i;
 const ARCHIVE_EXT = /\.(zip|cbz)$/i;
-
-/* =====================================
-   BASIC HELPERS
-===================================== */
 
 function naturalSort(a, b) {
     return a.localeCompare(b, undefined, {
@@ -34,21 +33,17 @@ function naturalSort(a, b) {
 }
 
 function isImageFile(file) {
-    return (
-        (file.type && file.type.startsWith("image/")) ||
-        IMAGE_EXTENSIONS.test(file.name)
-    );
+    return (file.type && file.type.startsWith("image/")) ||
+        IMAGE_EXTENSIONS.test(file.name);
 }
 
 function readAsDataURL(blob) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
-
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => {
-            reject(reader.error || new Error("Could not read file"));
-        };
-
+        reader.onerror = () => reject(
+            reader.error || new Error("Could not read file")
+        );
         reader.readAsDataURL(blob);
     });
 }
@@ -56,14 +51,10 @@ function readAsDataURL(blob) {
 function loadImage(src) {
     return new Promise((resolve, reject) => {
         const img = new Image();
-
         img.onload = () => resolve(img);
-        img.onerror = () => {
-            reject(new Error(
-                "This image format is not supported by this browser."
-            ));
-        };
-
+        img.onerror = () => reject(
+            new Error("This image format is not supported by this browser.")
+        );
         img.src = src;
     });
 }
@@ -71,24 +62,19 @@ function loadImage(src) {
 function canvasToBlob(canvas, type = "image/png") {
     return new Promise((resolve, reject) => {
         canvas.toBlob(blob => {
-            if (blob) {
-                resolve(blob);
-            } else {
-                reject(new Error("Image conversion failed"));
-            }
+            if (blob) resolve(blob);
+            else reject(new Error("Image conversion failed"));
         }, type);
     });
 }
 
 function cropPage(img, sx, sy, sw, sh) {
     const canvas = document.createElement("canvas");
-
     canvas.width = Math.max(1, Math.round(sw));
     canvas.height = Math.max(1, Math.round(sh));
 
     const ctx = canvas.getContext("2d");
     ctx.imageSmoothingEnabled = false;
-
     ctx.drawImage(
         img,
         sx, sy, sw, sh,
@@ -119,12 +105,10 @@ async function makePageFromCanvas(canvas, details = {}) {
 
 function createBlankCanvas(width, height) {
     const canvas = document.createElement("canvas");
-
-    canvas.width = Math.max(1, Math.round(width));
-    canvas.height = Math.max(1, Math.round(height));
+    canvas.width = Math.max(1, Math.round(width || 1200));
+    canvas.height = Math.max(1, Math.round(height || 1750));
 
     const ctx = canvas.getContext("2d");
-
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -132,11 +116,7 @@ function createBlankCanvas(width, height) {
 }
 
 async function createBlankPage(width, height) {
-    const canvas = createBlankCanvas(
-        width || 1200,
-        height || 1750
-    );
-
+    const canvas = createBlankCanvas(width || 1200, height || 1750);
     const blob = await canvasToBlob(canvas, "image/png");
 
     return {
@@ -150,10 +130,6 @@ async function createBlankPage(width, height) {
     };
 }
 
-/* =====================================
-   FILE INFORMATION
-===================================== */
-
 function updateFileInfo() {
     fileInfo.textContent = selectedFiles.length
         ? `${selectedFiles.length} file(s) selected: ${selectedFiles.map(f => f.name).join(", ")}`
@@ -164,10 +140,6 @@ fileInput.addEventListener("change", () => {
     selectedFiles = Array.from(fileInput.files || []);
     updateFileInfo();
 });
-
-/* =====================================
-   DRAG AND DROP
-===================================== */
 
 ["dragenter", "dragover"].forEach(eventName => {
     uploadBox.addEventListener(eventName, event => {
@@ -192,20 +164,11 @@ uploadBox.addEventListener("drop", event => {
     }
 });
 
-/* =====================================
-   SPLIT SLIDER
-===================================== */
-
 splitSlider.addEventListener("input", async () => {
     splitPosition = Number(splitSlider.value);
     splitValue.textContent = `${splitPosition}%`;
-
     await rebuildExistingSplits();
 });
-
-/* =====================================
-   IMAGE PROCESSING
-===================================== */
 
 async function addImageFile(file) {
     const dataUrl = await readAsDataURL(file);
@@ -218,139 +181,88 @@ async function addImageFile(file) {
     });
 }
 
-/* =====================================
-   DUAL PAGE DETECTION
-===================================== */
+function shouldSplitImage(img) {
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    const detectionMode = document.getElementById("dualDetection").value;
 
-function shouldSplitImage(width, height) {
-    const detectionMode =
-        document.getElementById("dualDetection").value;
-
-    const direction =
-        document.getElementById("readingDirection").value;
-
-    // Detection OFF: never split.
-    if (detectionMode !== "auto") {
-        return false;
-    }
-
-    const ratio = width / height;
-
-    /*
-       MANGA:
-       Keep the original detection rule.
-       Only split images with ratio >= 1.35.
-
-       COMIC:
-       Split landscape images.
-       Even images with ratio 1.20 or 1.30
-       will be split.
-    */
-
-    if (direction === "ltr") {
-        return width > height;
-    }
-
-    return ratio >= 1.35;
+    // Keep the current Auto detection rule.
+    return detectionMode === "auto" && width / height >= 1.35;
 }
 
 async function appendDecodedImage(img, meta) {
     const width = img.naturalWidth || img.width;
     const height = img.naturalHeight || img.height;
 
-    const isSpread = shouldSplitImage(width, height);
-
-    if (isSpread) {
-
-        // Keep the existing blank-page imposition rule.
-        if (processedPages.length % 2 === 1) {
+    if (shouldSplitImage(img)) {
+        // Before the next spread, the single pages after the previous
+        // spread must form complete two-page pairs.
+        if (pagesSinceLastSpread % 2 === 1) {
             const blank = await createBlankPage(
                 Math.floor(width / 2),
                 height
             );
-
             blank.autoInserted = true;
             processedPages.push(blank);
         }
 
+        // A dual-page spread is split into exactly two consecutive pages.
+        // RTL: right page first. LTR: left page first.
         await appendSpread(img, meta, splitPosition);
 
+        // Reset the internal counter after every split spread.
+        // The two pages belonging to the spread are not counted as
+        // single pages in the next segment.
+        pagesSinceLastSpread = 0;
         splitControl.hidden = false;
-
-    } else {
-
-        let blob = meta.originalBlob;
-        let dataUrl = meta.originalDataUrl;
-
-        // Preserve original file bytes whenever possible.
-        if (!blob) {
-            const canvas = document.createElement("canvas");
-
-            canvas.width = width;
-            canvas.height = height;
-
-            canvas.getContext("2d").drawImage(img, 0, 0);
-
-            blob = await canvasToBlob(canvas, "image/png");
-            dataUrl = await readAsDataURL(blob);
-        }
-
-        processedPages.push({
-            type: "image",
-            sourceType: "single",
-            name: meta.name || "Page",
-            blob,
-            dataUrl,
-            width,
-            height,
-            sourceImage: img,
-            sourceWidth: width,
-            sourceHeight: height
-        });
+        return;
     }
-}
 
-/* =====================================
-   SPLIT SPREAD
-===================================== */
+    let blob = meta.originalBlob;
+    let dataUrl = meta.originalDataUrl;
+
+    // Keep original file bytes for single image pages whenever possible.
+    if (!blob) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0);
+
+        blob = await canvasToBlob(canvas, "image/png");
+        dataUrl = await readAsDataURL(blob);
+    }
+
+    processedPages.push({
+        type: "image",
+        sourceType: "single",
+        name: meta.name || "Page",
+        blob,
+        dataUrl,
+        width,
+        height,
+        sourceImage: img,
+        sourceWidth: width,
+        sourceHeight: height
+    });
+
+    pagesSinceLastSpread++;
+}
 
 async function appendSpread(img, meta, position) {
     const width = img.naturalWidth || img.width;
     const height = img.naturalHeight || img.height;
 
-    const leftWidth = Math.max(
-        1,
-        Math.floor(width * position / 100)
-    );
+    const leftWidth = Math.max(1, Math.floor(width * position / 100));
+    const rightWidth = Math.max(1, width - leftWidth);
 
-    const rightWidth = Math.max(
-        1,
-        width - leftWidth
-    );
-
-    const rightCanvas = cropPage(
-        img,
-        leftWidth,
-        0,
-        rightWidth,
-        height
-    );
-
-    const leftCanvas = cropPage(
-        img,
-        0,
-        0,
-        leftWidth,
-        height
-    );
-
-    const direction =
-        document.getElementById("readingDirection").value;
+    const rightCanvas = cropPage(img, leftWidth, 0, rightWidth, height);
+    const leftCanvas = cropPage(img, 0, 0, leftWidth, height);
+    const direction = document.getElementById("readingDirection").value;
 
     const right = await makePageFromCanvas(rightCanvas, {
         sourceType: "spread",
         side: "right",
-        name: `${meta.name} - Right`,
+        name: `${meta.name || "Spread"} - Right`,
         sourceImage: img,
         sourceDataUrl: meta.originalDataUrl || null,
         sourceWidth: width,
@@ -360,20 +272,12 @@ async function appendSpread(img, meta, position) {
     const left = await makePageFromCanvas(leftCanvas, {
         sourceType: "spread",
         side: "left",
-        name: `${meta.name} - Left`,
+        name: `${meta.name || "Spread"} - Left`,
         sourceImage: img,
         sourceDataUrl: meta.originalDataUrl || null,
         sourceWidth: width,
         sourceHeight: height
     });
-
-    /*
-       MANGA RTL:
-       Right page first, then Left page.
-
-       COMIC LTR:
-       Left page first, then Right page.
-    */
 
     if (direction === "rtl") {
         processedPages.push(right, left);
@@ -382,35 +286,22 @@ async function appendSpread(img, meta, position) {
     }
 }
 
-/* =====================================
-   PDF PROCESSING
-===================================== */
-
 async function processPdf(file) {
     if (!window.pdfjsLib) {
-        throw new Error(
-            "PDF.js did not load. Check your internet connection."
-        );
+        throw new Error("PDF.js did not load. Check your internet connection.");
     }
 
     pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-
-    const pdf = await pdfjsLib.getDocument({
-        data: bytes
-    }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
 
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
         const pdfPage = await pdf.getPage(pageNo);
-
-        const viewport = pdfPage.getViewport({
-            scale: 2
-        });
+        const viewport = pdfPage.getViewport({ scale: 2 });
 
         const canvas = document.createElement("canvas");
-
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
 
@@ -419,11 +310,7 @@ async function processPdf(file) {
             viewport
         }).promise;
 
-        const blob = await canvasToBlob(
-            canvas,
-            "image/png"
-        );
-
+        const blob = await canvasToBlob(canvas, "image/png");
         const dataUrl = await readAsDataURL(blob);
         const img = await loadImage(dataUrl);
 
@@ -435,23 +322,14 @@ async function processPdf(file) {
     }
 }
 
-/* =====================================
-   ZIP / CBZ PROCESSING
-===================================== */
-
 async function processArchive(file) {
     if (typeof JSZip === "undefined") {
-        throw new Error(
-            "JSZip did not load. Check your internet connection."
-        );
+        throw new Error("JSZip did not load. Check your internet connection.");
     }
 
     const zip = await JSZip.loadAsync(file);
-
     const entries = Object.values(zip.files)
-        .filter(entry =>
-            !entry.dir && IMAGE_EXTENSIONS.test(entry.name)
-        )
+        .filter(entry => !entry.dir && IMAGE_EXTENSIONS.test(entry.name))
         .sort((a, b) => naturalSort(a.name, b.name));
 
     for (const entry of entries) {
@@ -467,10 +345,6 @@ async function processArchive(file) {
     }
 }
 
-/* =====================================
-   PROCESS BUTTON
-===================================== */
-
 processBtn.addEventListener("click", async () => {
     if (!selectedFiles.length) {
         alert("Please select files first.");
@@ -479,62 +353,39 @@ processBtn.addEventListener("click", async () => {
 
     processBtn.disabled = true;
     processBtn.textContent = "Processing...";
-
     exportBtn.disabled = true;
 
     processedPages = [];
     blankCounter = 0;
-
+    pagesSinceLastSpread = 0;
     splitControl.hidden = true;
 
     try {
         for (const file of selectedFiles) {
-
             if (isImageFile(file)) {
                 await addImageFile(file);
-
-            } else if (
-                PDF_EXT.test(file.name) ||
-                file.type === "application/pdf"
-            ) {
+            } else if (PDF_EXT.test(file.name) || file.type === "application/pdf") {
                 await processPdf(file);
-
-            } else if (
-                ARCHIVE_EXT.test(file.name) ||
-                (file.type && file.type.includes("zip"))
-            ) {
+            } else if (ARCHIVE_EXT.test(file.name) || (file.type && file.type.includes("zip"))) {
                 await processArchive(file);
-
             } else {
-                console.warn(
-                    "Skipped unsupported file:",
-                    file.name
-                );
+                console.warn("Skipped unsupported file:", file.name);
             }
         }
 
         renderPreview();
 
         if (!processedPages.length) {
-            alert(
-                "No supported pages found. Check the file types and browser image support."
-            );
+            alert("No supported pages found. Check the file types and browser image support.");
         }
-
     } catch (error) {
         console.error(error);
-
         alert(`Processing failed: ${error.message}`);
-
     } finally {
         processBtn.disabled = false;
         processBtn.textContent = "Process Files";
     }
 });
-
-/* =====================================
-   REBUILD EXISTING SPLITS
-===================================== */
 
 async function rebuildExistingSplits() {
     const spreadGroups = [];
@@ -542,20 +393,14 @@ async function rebuildExistingSplits() {
     for (let i = 0; i < processedPages.length; i++) {
         const page = processedPages[i];
 
-        if (
-            page.sourceType === "spread" &&
-            page.sourceImage
-        ) {
-            let group = spreadGroups.find(
-                g => g.image === page.sourceImage
-            );
+        if (page.sourceType === "spread" && page.sourceImage) {
+            let group = spreadGroups.find(g => g.image === page.sourceImage);
 
             if (!group) {
                 group = {
                     image: page.sourceImage,
                     indexes: []
                 };
-
                 spreadGroups.push(group);
             }
 
@@ -564,46 +409,19 @@ async function rebuildExistingSplits() {
     }
 
     for (const group of spreadGroups) {
-        const width = group.image.naturalWidth;
-        const height = group.image.naturalHeight;
+        const width = group.image.naturalWidth || group.image.width;
+        const height = group.image.naturalHeight || group.image.height;
 
-        const leftWidth = Math.max(
-            1,
-            Math.floor(width * splitPosition / 100)
-        );
+        const leftWidth = Math.max(1, Math.floor(width * splitPosition / 100));
+        const rightWidth = Math.max(1, width - leftWidth);
 
-        const rightWidth = Math.max(
-            1,
-            width - leftWidth
-        );
-
-        const rightCanvas = cropPage(
-            group.image,
-            leftWidth,
-            0,
-            rightWidth,
-            height
-        );
-
-        const leftCanvas = cropPage(
-            group.image,
-            0,
-            0,
-            leftWidth,
-            height
-        );
+        const rightCanvas = cropPage(group.image, leftWidth, 0, rightWidth, height);
+        const leftCanvas = cropPage(group.image, 0, 0, leftWidth, height);
 
         for (const index of group.indexes) {
             const page = processedPages[index];
-
-            const canvas = page.side === "right"
-                ? rightCanvas
-                : leftCanvas;
-
-            const blob = await canvasToBlob(
-                canvas,
-                "image/png"
-            );
+            const canvas = page.side === "right" ? rightCanvas : leftCanvas;
+            const blob = await canvasToBlob(canvas, "image/png");
 
             page.blob = blob;
             page.dataUrl = await readAsDataURL(blob);
@@ -615,55 +433,35 @@ async function rebuildExistingSplits() {
     renderPreview();
 }
 
-/* =====================================
-   RENDER PREVIEW
-===================================== */
 function renderPreview() {
-    const direction =
-        document.getElementById("readingDirection").value;
-
-    pageGrid.style.direction =
-        direction === "ltr" ? "ltr" : "rtl";
-
     pageGrid.innerHTML = "";
 
     if (!processedPages.length) {
         pageGrid.innerHTML = `
             <div class="empty-state">
                 <div class="empty-icon">▤</div>
-                <p>Your pages will appear here.</p>
+                <p>Your manga pages will appear here.</p>
             </div>
         `;
     }
 
     processedPages.forEach((page, index) => {
         const card = document.createElement("div");
-
         card.className = "page-card";
 
         const info = document.createElement("div");
         info.className = "page-info";
 
         const title = document.createElement("strong");
-
-        title.textContent =
-            `Page ${String(index + 1).padStart(3, "0")}`;
-
+        title.textContent = `Page ${String(index + 1).padStart(3, "0")}`;
         info.appendChild(title);
 
-        if (
-            page.type === "blank" ||
-            page.sourceType === "spread"
-        ) {
+        if (page.type === "blank" || page.sourceType === "spread") {
             const badge = document.createElement("span");
-
             badge.className = "page-badge";
-
-            badge.textContent =
-                page.type === "blank"
-                    ? (page.autoInserted ? "AUTO BLANK" : "BLANK")
-                    : `SPLIT ${page.side.toUpperCase()}`;
-
+            badge.textContent = page.type === "blank"
+                ? (page.autoInserted ? "AUTO BLANK" : "BLANK")
+                : `SPLIT ${String(page.side || "").toUpperCase()}`;
             info.appendChild(badge);
         }
 
@@ -671,64 +469,40 @@ function renderPreview() {
         wrapper.className = "page-img-wrapper";
 
         const image = document.createElement("img");
-
         image.src = page.dataUrl;
         image.alt = `Page ${index + 1}`;
         image.className = "page-image";
-
         wrapper.appendChild(image);
 
         const actions = document.createElement("div");
         actions.className = "card-actions";
 
         const insertButton = document.createElement("button");
-
         insertButton.type = "button";
         insertButton.textContent = "+ Blank";
-
-        insertButton.addEventListener("click", () => {
-            insertBlankAt(index);
-        });
+        insertButton.addEventListener("click", () => insertBlankAt(index));
 
         const deleteButton = document.createElement("button");
-
         deleteButton.type = "button";
         deleteButton.className = "del-btn";
         deleteButton.textContent = "Delete";
-
-        deleteButton.addEventListener("click", () => {
-            deletePage(index);
-        });
+        deleteButton.addEventListener("click", () => deletePage(index));
 
         actions.append(insertButton, deleteButton);
-
         card.append(info, wrapper, actions);
-
         pageGrid.appendChild(card);
     });
 
-    totalCount.textContent =
-        `${processedPages.length} PAGES`;
+    totalCount.textContent = `${processedPages.length} PAGES`;
 
-    blankCounter = processedPages.filter(
-        page => page.type === "blank"
-    ).length;
+    blankCounter = processedPages.filter(page => page.type === "blank").length;
+    blankCount.textContent = `Blank pages: ${blankCounter}`;
 
-    blankCount.textContent =
-        `Blank pages: ${blankCounter}`;
-
-    exportBtn.disabled =
-        processedPages.length === 0;
-
-    splitControl.hidden =
-        !processedPages.some(
-            page => page.sourceType === "spread"
-        );
+    exportBtn.disabled = processedPages.length === 0;
+    splitControl.hidden = !processedPages.some(
+        page => page.sourceType === "spread"
+    );
 }
-
-/* =====================================
-   INSERT BLANK PAGE
-===================================== */
 
 async function insertBlankAt(index) {
     const refPage = processedPages[index] || {
@@ -736,29 +510,15 @@ async function insertBlankAt(index) {
         height: 1750
     };
 
-    const blank = await createBlankPage(
-        refPage.width,
-        refPage.height
-    );
-
+    const blank = await createBlankPage(refPage.width, refPage.height);
     processedPages.splice(index, 0, blank);
-
     renderPreview();
 }
-
-/* =====================================
-   DELETE PAGE
-===================================== */
 
 function deletePage(index) {
     processedPages.splice(index, 1);
-
     renderPreview();
 }
-
-/* =====================================
-   ZIP / CBZ EXPORT
-===================================== */
 
 async function exportZipOrCbz(format) {
     if (typeof JSZip === "undefined") {
@@ -766,14 +526,11 @@ async function exportZipOrCbz(format) {
     }
 
     const zip = new JSZip();
-
     const folder = zip.folder("manga_print_pages");
 
     for (let i = 0; i < processedPages.length; i++) {
         const page = processedPages[i];
-
-        const blob = page.blob ||
-            await (await fetch(page.dataUrl)).blob();
+        const blob = page.blob || await (await fetch(page.dataUrl)).blob();
 
         const extensionByMime = {
             "image/jpeg": "jpg",
@@ -784,55 +541,35 @@ async function exportZipOrCbz(format) {
             "image/tiff": "tiff"
         };
 
-        const extension =
-            extensionByMime[blob.type] || "png";
-
+        const extension = extensionByMime[blob.type] || "png";
         folder.file(
             `${String(i + 1).padStart(4, "0")}.${extension}`,
             blob
         );
     }
 
-    const content = await zip.generateAsync({
-        type: "blob"
-    });
-
-    downloadBlob(
-        content,
-        `manga_print_pages.${format}`
-    );
+    const content = await zip.generateAsync({ type: "blob" });
+    downloadBlob(content, `manga_print_pages.${format}`);
 }
-
-/* =====================================
-   PDF EXPORT
-===================================== */
 
 async function exportPdf() {
     if (!window.jspdf || !window.jspdf.jsPDF) {
-        throw new Error(
-            "PDF export library did not load. Check your internet connection."
-        );
+        throw new Error("PDF export library did not load. Check your internet connection.");
     }
 
     const { jsPDF } = window.jspdf;
-
     let doc = null;
 
     for (let i = 0; i < processedPages.length; i++) {
         const page = processedPages[i];
-
         const img = await loadImage(page.dataUrl);
 
-        const orientation =
-            img.naturalWidth >= img.naturalHeight
-                ? "landscape"
-                : "portrait";
+        const orientation = img.naturalWidth >= img.naturalHeight
+            ? "landscape"
+            : "portrait";
 
-        const widthPt =
-            img.naturalWidth * 72 / 300;
-
-        const heightPt =
-            img.naturalHeight * 72 / 300;
+        const widthPt = img.naturalWidth * 72 / 300;
+        const heightPt = img.naturalHeight * 72 / 300;
 
         if (!doc) {
             doc = new jsPDF({
@@ -841,12 +578,8 @@ async function exportPdf() {
                 format: [widthPt, heightPt],
                 compress: true
             });
-
         } else {
-            doc.addPage(
-                [widthPt, heightPt],
-                orientation
-            );
+            doc.addPage([widthPt, heightPt], orientation);
         }
 
         doc.addImage(
@@ -861,71 +594,48 @@ async function exportPdf() {
         );
     }
 
-    doc.save("manga_print_pages.pdf");
+    if (doc) {
+        doc.save("manga_print_pages.pdf");
+    }
 }
-
-/* =====================================
-   DOWNLOAD HELPER
-===================================== */
 
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
 
     link.href = url;
     link.download = filename;
 
     document.body.appendChild(link);
-
     link.click();
     link.remove();
 
-    setTimeout(() => {
-        URL.revokeObjectURL(url);
-    }, 1500);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-
-/* =====================================
-   EXPORT BUTTON
-===================================== */
 
 exportBtn.addEventListener("click", async () => {
     if (!processedPages.length) return;
 
     exportBtn.disabled = true;
-
     const originalText = exportBtn.textContent;
-
     exportBtn.textContent = "Preparing export...";
 
     try {
-        const format =
-            document.getElementById("exportFormat").value;
+        const format = document.getElementById("exportFormat").value;
 
         if (format === "pdf") {
             await exportPdf();
         } else {
             await exportZipOrCbz(format);
         }
-
     } catch (error) {
         console.error(error);
-
         alert(`Export failed: ${error.message}`);
-
     } finally {
-        exportBtn.disabled =
-            processedPages.length === 0;
-
+        exportBtn.disabled = processedPages.length === 0;
         exportBtn.textContent = originalText;
     }
 });
 
-/* =====================================
-   INITIALIZE
-===================================== */
-
 splitValue.textContent = `${splitPosition}%`;
-
 renderPreview();
