@@ -197,9 +197,13 @@ async function appendDecodedImage(img, meta) {
     const height = img.naturalHeight || img.height;
 
     if (shouldSplitImage(img)) {
-        // Before the next spread, the single pages after the previous
-        // spread must form complete two-page pairs.
-        if (pagesSinceLastSpread % 2 === 1) {
+        // Count EVERY page already placed before this blank, including
+        // pages from earlier spreads and any previously inserted blanks.
+        // Insert only when the total preceding page count is EVEN.
+        if (
+            processedPages.length > 0 &&
+            processedPages.length % 2 === 0
+        ) {
             const blank = await createBlankPage(
                 Math.floor(width / 2),
                 height
